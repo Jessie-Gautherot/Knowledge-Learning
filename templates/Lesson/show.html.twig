@@ -51,6 +51,8 @@
             method="post"
             action="{{ path('lesson_validate',{ id: lesson.id }) }}">
 
+            <input type="hidden" name="_token" value="{{ csrf_token('validate_lesson_' ~ lesson.id) }}">
+
             <button type="submit">
                 Valider la leçon
             </button>

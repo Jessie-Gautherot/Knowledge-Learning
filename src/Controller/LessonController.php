@@ -6,6 +6,7 @@ use App\Repository\LessonRepository;
 use App\Service\PurchaseService;
 use App\Service\LessonProgressService;
 use Symfony\Bundle\FrameworkBundle\Controller\AbstractController;
+use Symfony\Component\HttpFoundation\Request;
 use Symfony\Component\HttpFoundation\Response;
 use Symfony\Component\Routing\Annotation\Route;
 
@@ -73,6 +74,7 @@ class LessonController extends AbstractController
      * - Checks if the lesson exists
      * - Checks if the user is authenticated
      * - Checks access rights (purchase required)
+     * - Checks if the CSRF token is valid
      * - Delegates validation logic to the LessonProgressService
      * - Redirects to the lesson page with a success message
      *
@@ -83,6 +85,7 @@ class LessonController extends AbstractController
     #[Route('/lesson/{id}/validate', name: 'lesson_validate', methods: ['POST'])]
     public function validate(
         int $id,
+        Request $request,
         LessonRepository $lessonRepository,
         LessonProgressService $lessonProgressService,
         PurchaseService $purchaseService
@@ -100,9 +103,17 @@ class LessonController extends AbstractController
         }
 
         if (!$purchaseService->canAccessLesson($user, $lesson)) {
-        throw $this->createAccessDeniedException('Accès refusé à cette leçon.');
+            throw $this->createAccessDeniedException('Accès refusé à cette leçon.');
         }
- 
+
+        $csrfToken = $request->request->get('_token');
+        if (
+            !is_string($csrfToken)
+            || !$this->isCsrfTokenValid('validate_lesson_' . $lesson->getId(), $csrfToken)
+        ) {
+            throw $this->createAccessDeniedException('Jeton CSRF invalide.');
+        }
+
         $lessonProgressService->validateLesson($user, $lesson);
 
         $this->addFlash('success', 'Leçon validée avec succès.');
